@@ -16,18 +16,18 @@
 				disableMenu
 				disableTooltip />
 		</template>
-		<p class="absence-reminder__caption">{{ collapsed ? userAbsenceSummary : userAbsenceCaption }}</p>
-		<NcButton
-			class="absence-reminder__button"
-			variant="tertiary"
-			:title="!collapsed ? t('spreed', 'Collapse') : t('spreed', 'Expand')"
-			:aria-label="!collapsed ? t('spreed', 'Collapse') : t('spreed', 'Expand')"
-			:aria-expanded="!collapsed"
-			@click="toggleCollapsed">
-			<template #icon>
-				<IconChevronUp class="icon" :class="{ 'icon--reverted': !collapsed }" :size="20" />
-			</template>
-		</NcButton>
+		<template v-if="hasDetails" #actions>
+			<NcButton
+				variant="tertiary"
+				:title="toggleLabel"
+				:aria-label="toggleLabel"
+				@click="toggleCollapsed">
+				<template #icon>
+					<IconChevronUp class="icon" :class="{ 'icon--reverted': !collapsed }" :size="20" />
+				</template>
+			</NcButton>
+		</template>
+		<p class="absence-reminder__caption">{{ userAbsenceCaption }}</p>
 		<template v-if="!collapsed">
 			<p v-if="userAbsencePeriod">{{ userAbsencePeriod }}</p>
 			<div v-if="userAbsence.replacementUserId" class="absence-reminder__replacement">
@@ -41,7 +41,7 @@
 					:user="userAbsence.replacementUserId"
 					@click="openConversationWithReplacementUser" />
 			</div>
-			<p class="absence-reminder__message">{{ userAbsenceMessage }}</p>
+			<p v-if="userAbsenceMessage" class="absence-reminder__message">{{ userAbsenceMessage }}</p>
 		</template>
 	</NcNoteCard>
 </template>
@@ -98,8 +98,22 @@ export default {
 	},
 
 	computed: {
+		hasDetails() {
+			return !!(this.userAbsence.replacementUserId || this.userAbsenceMessage)
+		},
+
+		toggleLabel() {
+			return this.collapsed ? t('spreed', 'Expand') : t('spreed', 'Collapse')
+		},
+
 		userAbsenceCaption() {
-			return t('spreed', '{user} is out of office and might not respond.', { user: this.displayName }, undefined, {
+			if (this.collapsed && this.absenceDates) {
+				return t('spreed', '{user} is out of office: {startDate} - {endDate}', { user: this.displayName, ...this.absenceDates }, {
+					escape: false,
+					sanitize: false,
+				})
+			}
+			return t('spreed', '{user} is out of office and might not respond.', { user: this.displayName }, {
 				escape: false,
 				sanitize: false,
 			})
@@ -124,15 +138,11 @@ export default {
 				? t('spreed', 'Absence period: {startDate} - {endDate}', this.absenceDates)
 				: ''
 		},
+	},
 
-		userAbsenceSummary() {
-			if (!this.absenceDates) {
-				return this.userAbsenceCaption
-			}
-			return t('spreed', '{user} is out of office: {startDate} - {endDate}', { user: this.displayName, ...this.absenceDates }, undefined, {
-				escape: false,
-				sanitize: false,
-			})
+	watch: {
+		'userAbsence.userId': function() {
+			this.collapsed = true
 		},
 	},
 
@@ -168,8 +178,6 @@ export default {
 @use '../../assets/variables.scss' as *;
 
 .absence-reminder {
-	position: relative;
-
 	// Override NcNoteCard styles
 	margin: 0 calc(var(--default-grid-baseline) * 4) calc(var(--default-grid-baseline) * 2) !important;
 	padding: calc(var(--default-grid-baseline) * 2) !important;
@@ -177,7 +185,6 @@ export default {
 	&__caption {
 		font-weight: bold;
 		margin-block: var(--default-grid-baseline);
-		margin-inline: 0 var(--default-clickable-area);
 	}
 
 	&__replacement {
@@ -195,18 +202,11 @@ export default {
 		overflow: auto;
 	}
 
-	&__button {
-		position: absolute !important;
-		top: 4px;
-		// Next to the caption, which keeps this space free
-		inset-inline-end: calc(var(--default-grid-baseline) * 2);
+	.icon {
+		transition: $transition;
 
-		& .icon {
-			transition: $transition;
-
-			&--reverted {
-				transform: rotate(180deg);
-			}
+		&--reverted {
+			transform: rotate(180deg);
 		}
 	}
 }
